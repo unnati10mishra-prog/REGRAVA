@@ -9,7 +9,7 @@ import tempfile
 from pathlib import Path
 from typing import List, Optional
 from dotenv import load_dotenv
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 _current_file = Path(__file__).resolve()
 # Support both local monorepo (reposentinel/backend/app/config.py)
@@ -27,7 +27,7 @@ if (_project_root / "backend").exists():
 
 
 def _resolve_default_db_path() -> str:
-    env_path = os.getenv("REGRAVA_DATABASE_PATH")
+    env_path = os.getenv("REGRAVA_DB_PATH") or os.getenv("REGRAVA_DATABASE_PATH")
     if env_path:
         return env_path
 
@@ -58,6 +58,14 @@ def _resolve_default_db_path() -> str:
         return str(Path(tempfile.gettempdir()) / "regrava.db")
 
 
+def _positive_int(name: str, default: int) -> int:
+    try:
+        value = int(os.getenv(name, ""))
+    except ValueError:
+        return default
+    return value if value > 0 else default
+
+
 class Settings(BaseModel):
     APP_NAME: str = "REGRAVA"
     APP_TAGLINE: str = "Catch what your diff could break."
@@ -67,12 +75,18 @@ class Settings(BaseModel):
     WORKSPACES_DIR: Path = PROJECT_ROOT / "workspaces"
     EXAMPLES_DIR: Path = PROJECT_ROOT / "examples" / "demo_project"
     ANALYZER_TS_DIR: Path = PROJECT_ROOT / "analyzer_ts"
-    DATABASE_PATH: Path = Path(_resolve_default_db_path())
+    DATABASE_PATH: Path = Field(default_factory=lambda: Path(_resolve_default_db_path()))
 
     # Scanner limits
-    MAX_FILE_SIZE_BYTES: int = 1_048_576  # 1 MB
-    MAX_DIFF_FILES: int = 500
-    COMMAND_TIMEOUT_SECONDS: int = 20
+    MAX_FILE_SIZE_BYTES: int = Field(
+        default_factory=lambda: _positive_int("REGRAVA_MAX_FILE_SIZE_BYTES", 1_048_576)
+    )
+    MAX_DIFF_FILES: int = Field(
+        default_factory=lambda: _positive_int("REGRAVA_MAX_DIFF_FILES", 500)
+    )
+    COMMAND_TIMEOUT_SECONDS: int = Field(
+        default_factory=lambda: _positive_int("REGRAVA_SUBPROCESS_TIMEOUT_SECONDS", 20)
+    )
 
     # Networking & CORS
     HOST: str = os.getenv("REGRAVA_HOST", "127.0.0.1")
