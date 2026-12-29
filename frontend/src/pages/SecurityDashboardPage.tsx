@@ -296,7 +296,9 @@ export const SecurityDashboardPage: React.FC<SecurityDashboardPageProps> = ({
                   : 'bg-[#15181F] border-[#1C2028] text-[#D1D5DC]'
               }`}
             >
-              {selectedRepo.high_severity_count > 0 ? (
+              {selectedRepo.status === 'unscanned' ? (
+                <Clock className="w-4 h-4 text-[#9299A5] shrink-0 mt-0.5" />
+              ) : selectedRepo.high_severity_count > 0 ? (
                 <ShieldAlert className="w-4 h-4 text-[#F04452] shrink-0 mt-0.5" />
               ) : selectedRepo.breaking_contracts_count > 0 ? (
                 <AlertTriangle className="w-4 h-4 text-[#F59E0B] shrink-0 mt-0.5" />
@@ -778,7 +780,9 @@ export const SecurityDashboardPage: React.FC<SecurityDashboardPageProps> = ({
             <span>
               {posture?.compliance_readiness?.soc2_ready
                 ? 'SOC2 / OWASP Audit Ready'
-                : 'Remediation required for compliance'}
+                : posture?.compliance_readiness?.owasp_top10_status === 'Pending scans'
+                  ? 'Awaiting repository scans'
+                  : 'Remediation required for compliance'}
             </span>
           </div>
         </div>
@@ -801,6 +805,7 @@ export const SecurityDashboardPage: React.FC<SecurityDashboardPageProps> = ({
         <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
           {categories.map((cat) => {
             const count = posture?.category_distribution?.[cat.id] || 0;
+            const pending = !posture?.total_checks_evaluated;
             const isClean = count === 0;
 
             return (
@@ -816,7 +821,7 @@ export const SecurityDashboardPage: React.FC<SecurityDashboardPageProps> = ({
                   <span className="text-[10px] font-bold font-mono px-1.5 py-0.5 rounded bg-[#111318] text-[#9299A5] border border-[#252932]">
                     L{cat.layer}
                   </span>
-                  {isClean ? (
+                  {pending ? null : isClean ? (
                     <CheckCircle2 className="w-3.5 h-3.5 text-[#10B981]" />
                   ) : (
                     <span className="text-[10px] font-bold font-mono px-1.5 py-0.2 rounded bg-[#F04452]/20 text-[#F04452] border border-[#F04452]/40">
@@ -830,14 +835,14 @@ export const SecurityDashboardPage: React.FC<SecurityDashboardPageProps> = ({
                     {cat.name}
                   </div>
                   <div className="text-[10px] text-[#707783] mt-0.5">
-                    {isClean ? '0 alerts' : `${count} issue(s)`}
+                    {pending ? 'Pending' : isClean ? '0 alerts' : `${count} issue(s)`}
                   </div>
                 </div>
 
                 <div className="w-full bg-[#1B1F27] h-1 rounded-full overflow-hidden">
                   <div
                     className={`h-full rounded-full ${
-                      isClean ? 'bg-[#10B981] w-full' : 'bg-[#F04452] w-full'
+                      pending ? 'w-0' : isClean ? 'bg-[#10B981] w-full' : 'bg-[#F04452] w-full'
                     }`}
                   />
                 </div>
@@ -1004,7 +1009,7 @@ export const SecurityDashboardPage: React.FC<SecurityDashboardPageProps> = ({
                           repo.health_grade
                         )}`}
                       >
-                        Grade {repo.health_grade} ({formatScore(repo.health_score)})
+                        {repo.health_score == null ? 'N/A' : `Grade ${repo.health_grade} (${formatScore(repo.health_score)})`}
                       </span>
                       {getStatusBadge(repo.status)}
                     </div>
@@ -1020,7 +1025,9 @@ export const SecurityDashboardPage: React.FC<SecurityDashboardPageProps> = ({
                         : 'bg-[#15181F] border-[#1C2028] text-[#D1D5DC]'
                     }`}
                   >
-                    {repo.high_severity_count > 0 ? (
+                    {repo.status === 'unscanned' ? (
+                      <Clock className="w-4 h-4 text-[#9299A5] shrink-0 mt-0.5" />
+                    ) : repo.high_severity_count > 0 ? (
                       <ShieldAlert className="w-4 h-4 text-[#F04452] shrink-0 mt-0.5" />
                     ) : repo.breaking_contracts_count > 0 ? (
                       <AlertTriangle className="w-4 h-4 text-[#F59E0B] shrink-0 mt-0.5" />
@@ -1177,7 +1184,9 @@ export const SecurityDashboardPage: React.FC<SecurityDashboardPageProps> = ({
                       </td>
 
                       <td className="py-4 px-4 font-mono">
-                        {repo.high_severity_count > 0 ? (
+                        {repo.status === 'unscanned' ? (
+                          <span className="text-[#9299A5]">Pending</span>
+                        ) : repo.high_severity_count > 0 ? (
                           <span className="font-bold text-[#F04452] px-2 py-0.5 rounded bg-[#F04452]/15 border border-[#F04452]/30">
                             {repo.high_severity_count} Alert(s)
                           </span>
@@ -1199,7 +1208,9 @@ export const SecurityDashboardPage: React.FC<SecurityDashboardPageProps> = ({
                       </td>
 
                       <td className="py-4 px-4 font-mono">
-                        {repo.test_evidence_gaps_count > 0 ? (
+                        {repo.status === 'unscanned' ? (
+                          <span className="text-[#9299A5]">Pending</span>
+                        ) : repo.test_evidence_gaps_count > 0 ? (
                           <span className="text-[#D1D5DC]">
                             {repo.test_evidence_gaps_count} Gaps
                           </span>
