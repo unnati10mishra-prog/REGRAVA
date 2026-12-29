@@ -100,3 +100,32 @@ def test_individual_repository_security_endpoint(demo_auth_headers):
     assert len(data["checks"]) == 7
     assert "open_findings" in data
 
+
+
+@pytest.mark.parametrize("has_scan", [False, True])
+def test_pending_repositories_do_not_contribute_scores(monkeypatch, has_scan):
+    import asyncio
+    from app.services.security_posture_service import SecurityPostureService, github_service
+
+    async def repositories(user_id):
+        return [{"full_name": "org/new"}, {"full_name": "org/service"}]
+
+    analyses = [{"repo_name": "org/service", "findings": []}] if has_scan else []
+    monkeypatch.setattr(github_service, "list_authorized_repositories", repositories)
+    monkeypatch.setattr(db, "list_full_analyses_for_user", lambda user_id, limit: analyses)
+    fleet = asyncio.run(SecurityPostureService().get_fleet_security_posture("user"))
+    pending = fleet["repositories"][-1]
+    assert pending["status"] == "unscanned"
+    assert pending["health_score"] is None and pending["health_grade"] == "N/A"
+    assert pending["checks_passed_count"] == 0
+    assert [c["status"] for c in pending["checks"]] == ["pending"] * 7
+    assert fleet["average_health_score"] == (100 if has_scan else None)
+    assert fleet["fleet_grade"] == ("A+" if has_scan else "N/A")
+    assert fleet["total_checks_passed"] == fleet["total_checks_evaluated"] == (7 if has_scan else 0)
+    assert fleet["at_risk_repositories"] == 0
+    assert not fleet["compliance_readiness"]["soc2_ready"]
+    if has_scan:
+        scanned = fleet["repositories"][0]
+        assert scanned["status"] == "hardened"
+        assert scanned["health_score"] == 100
+        assert all(c["status"] == "passed" for c in scanned["checks"])

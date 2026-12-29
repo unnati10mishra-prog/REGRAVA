@@ -174,7 +174,7 @@ export interface AnalysisResult {
   analyzed_at?: string;
 }
 
-export type HealthGrade = 'A+' | 'A' | 'B' | 'C' | 'D' | 'F';
+export type HealthGrade = 'N/A' | 'A+' | 'A' | 'B' | 'C' | 'D' | 'F';
 
 export type CheckStatus = 'passed' | 'warning' | 'failed' | 'pending';
 
@@ -195,9 +195,9 @@ export interface RepositorySecurityHealth {
   owner: string;
   is_private: boolean;
   default_branch: string;
-  health_score: number;
+  health_score: number | null;
   health_grade: HealthGrade;
-  status: 'hardened' | 'compliant' | 'moderate_risk' | 'at_risk' | 'critical';
+  status: 'unscanned' | 'hardened' | 'compliant' | 'moderate_risk' | 'at_risk' | 'critical';
   checks: SecurityCheckItem[];
   checks_passed_count: number;
   total_checks_count: number;
@@ -219,7 +219,7 @@ export interface RepositorySecurityHealth {
 }
 
 export interface FleetSecurityPosture {
-  average_health_score: number;
+  average_health_score: number | null;
   fleet_grade: HealthGrade;
   total_repositories: number;
   hardened_repositories: number;

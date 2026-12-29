@@ -105,29 +105,30 @@ class SecurityPostureService:
                     fleet_category_distribution[c_id] += count
 
         # Sort repos: lowest health score first (prioritize action on at-risk repos)
-        repo_health_list.sort(key=lambda r: (r["health_score"], -r["open_findings_count"]))
+        repo_health_list.sort(key=lambda r: (r["health_score"] is None, r["health_score"], -r["open_findings_count"]))
 
         # 4. Calculate Fleet-wide KPI metrics
         total_repos = len(repo_health_list)
-        if total_repos > 0:
-            avg_score = round(sum(r["health_score"] for r in repo_health_list) / total_repos, 1)
-        else:
-            avg_score = 100.0
-
-        fleet_grade = self._grade_for_score(avg_score)
-        hardened_count = sum(1 for r in repo_health_list if r["health_score"] >= 88)
-        at_risk_count = sum(1 for r in repo_health_list if r["health_score"] < 70)
+        scanned = [r for r in repo_health_list if r["health_score"] is not None]
+        avg_score = (
+            round(sum(r["health_score"] for r in scanned) / len(scanned), 1)
+            if scanned else None
+        )
+        fleet_grade = self._grade_for_score(avg_score) if scanned else "N/A"
+        hardened_count = sum(1 for r in scanned if r["health_score"] >= 88)
+        at_risk_count = sum(1 for r in scanned if r["health_score"] < 70)
 
         total_alerts = sum(r["open_findings_count"] for r in repo_health_list)
         total_critical_high = sum(r["high_severity_count"] for r in repo_health_list)
         total_breaking_contracts = sum(r["breaking_contracts_count"] for r in repo_health_list)
         total_test_gaps = sum(r["test_evidence_gaps_count"] for r in repo_health_list)
         total_checks_passed = sum(r["checks_passed_count"] for r in repo_health_list)
-        total_checks_eval = sum(r["total_checks_count"] for r in repo_health_list)
+        total_checks_eval = sum(r["total_checks_count"] for r in scanned)
 
-        soc2_ready = total_critical_high == 0 and total_breaking_contracts == 0
+        fully_scanned = bool(scanned) and len(scanned) == total_repos
+        soc2_ready = fully_scanned and total_critical_high == 0 and total_breaking_contracts == 0
         owasp_status = (
-            "Verified Clean"
+            ("Verified Clean" if fully_scanned else "Pending scans")
             if total_critical_high == 0
             else f"{total_critical_high} High-Severity Finding(s) Requiring Triage"
         )
@@ -238,9 +239,8 @@ class SecurityPostureService:
 
         # Calculate Health Score (15 to 100)
         if not analyses:
-            # Clean unscanned repo baseline
-            health_score = 96.0
-            status_label = "compliant"
+            health_score = None
+            status_label = "unscanned"
         else:
             # Deterministic penalty calculation
             penalty = (
@@ -261,7 +261,7 @@ class SecurityPostureService:
             else:
                 status_label = "critical"
 
-        grade = self._grade_for_score(health_score)
+        grade = self._grade_for_score(health_score) if analyses else "N/A"
 
         # Build 7-Layer Security Checks
         checks: List[Dict[str, Any]] = []
@@ -274,7 +274,6 @@ class SecurityPostureService:
             if not analyses:
                 check_status = "pending"
                 desc = "Awaiting first PR security scan"
-                checks_passed += 1
             elif alerts_for_cat == 0:
                 check_status = "passed"
                 desc = c_meta["pass_msg"]

@@ -97,6 +97,8 @@ export const SecurityDashboardPage: React.FC<SecurityDashboardPageProps> = ({
   // Color mappings
   const getGradeColor = (grade: string) => {
     switch (grade) {
+      case 'N/A':
+        return 'text-[#9299A5] border-[#252932] bg-[#15181F]';
       case 'A+':
       case 'A':
         return 'text-[#10B981] border-[#10B981]/30 bg-[#10B981]/10';
@@ -109,7 +111,10 @@ export const SecurityDashboardPage: React.FC<SecurityDashboardPageProps> = ({
     }
   };
 
-  const getStrokeColor = (score: number) => {
+  const formatScore = (score?: number | null) => score == null ? 'N/A' : `${score}%`;
+
+  const getStrokeColor = (score?: number | null) => {
+    if (score == null) return '#9299A5';
     if (score >= 88) return '#10B981'; // emerald
     if (score >= 75) return '#7657FF'; // regrava purple
     if (score >= 65) return '#F59E0B'; // amber
@@ -118,6 +123,8 @@ export const SecurityDashboardPage: React.FC<SecurityDashboardPageProps> = ({
 
   const getStatusBadge = (status: string) => {
     switch (status) {
+      case 'unscanned':
+        return <span className="text-xs text-[#9299A5]">Not Yet Scanned</span>;
       case 'hardened':
         return (
           <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#10B981]/15 text-[#10B981] border border-[#10B981]/30 flex items-center gap-1">
@@ -215,7 +222,7 @@ export const SecurityDashboardPage: React.FC<SecurityDashboardPageProps> = ({
             >
               {posture?.repositories?.map((r) => (
                 <option key={r.repo_full_name} value={r.repo_full_name}>
-                  {r.repo_full_name} ({r.health_score}%)
+                  {r.repo_full_name} ({formatScore(r.health_score)})
                 </option>
               ))}
             </select>
@@ -323,7 +330,7 @@ export const SecurityDashboardPage: React.FC<SecurityDashboardPageProps> = ({
                   strokeWidth="7"
                   strokeDasharray={238.76}
                   strokeDashoffset={
-                    238.76 - (238.76 * selectedRepo.health_score) / 100
+                    238.76 - (238.76 * (selectedRepo.health_score ?? 0)) / 100
                   }
                   strokeLinecap="round"
                   fill="transparent"
@@ -332,7 +339,7 @@ export const SecurityDashboardPage: React.FC<SecurityDashboardPageProps> = ({
               </svg>
               <div className="absolute flex flex-col items-center">
                 <span className="text-xl font-extrabold text-[#F5F6F8] font-mono leading-none">
-                  {selectedRepo.health_score}%
+                  {formatScore(selectedRepo.health_score)}
                 </span>
                 <span className="text-[10px] text-[#707783] font-sans mt-0.5">Health</span>
               </div>
@@ -438,7 +445,7 @@ export const SecurityDashboardPage: React.FC<SecurityDashboardPageProps> = ({
                   className={`p-3.5 rounded-xl border text-left transition-all flex flex-col justify-between space-y-2.5 ${
                     isSelected
                       ? 'border-[#7657FF] bg-[#211A35] ring-1 ring-[#7657FF]'
-                      : check.status === 'passed'
+                      : check.status === 'passed' || check.status === 'pending'
                       ? 'bg-[#15181F] border-[#1C2028] hover:border-[#252932]'
                       : 'bg-[#F04452]/10 border-[#F04452]/25 hover:border-[#F04452]/40'
                   }`}
@@ -447,7 +454,9 @@ export const SecurityDashboardPage: React.FC<SecurityDashboardPageProps> = ({
                     <span className="text-[10px] font-bold font-mono px-2 py-0.5 rounded bg-[#111318] text-[#9299A5] border border-[#252932]">
                       Layer {check.layer}
                     </span>
-                    {check.status === 'passed' ? (
+                    {check.status === 'pending' ? (
+                      <span className="text-xs text-[#9299A5]">Pending</span>
+                    ) : check.status === 'passed' ? (
                       <span className="text-[#10B981] flex items-center gap-1 font-semibold text-[10px]">
                         <CheckCircle2 className="w-3.5 h-3.5" /> Pass
                       </span>
@@ -504,7 +513,9 @@ export const SecurityDashboardPage: React.FC<SecurityDashboardPageProps> = ({
             </button>
           </div>
 
-          {filteredFindings.length === 0 ? (
+          {selectedRepo.status === 'unscanned' ? (
+            <p className="p-8 text-center text-[#9299A5]">Awaiting first PR security scan</p>
+          ) : filteredFindings.length === 0 ? (
             <div className="p-8 rounded-2xl bg-[#111318] border border-[#252932] text-center space-y-2">
               <CheckCircle2 className="w-8 h-8 text-[#10B981] mx-auto" />
               <div className="text-sm font-bold text-[#F5F6F8]">No Open Findings in this Layer</div>
@@ -632,14 +643,14 @@ export const SecurityDashboardPage: React.FC<SecurityDashboardPageProps> = ({
             </div>
             <div className="flex items-baseline gap-2">
               <span className="text-3xl font-extrabold text-[#F5F6F8] font-mono">
-                {posture?.average_health_score ?? 100}%
+                {formatScore(posture?.average_health_score)}
               </span>
               <span
                 className={`text-xs font-bold px-2 py-0.5 rounded border ${getGradeColor(
-                  posture?.fleet_grade || 'A'
+                  posture?.fleet_grade ?? 'N/A'
                 )}`}
               >
-                Grade {posture?.fleet_grade || 'A'}
+                Grade {posture?.fleet_grade ?? 'N/A'}
               </span>
             </div>
             <div className="text-[11px] text-[#9299A5]">
@@ -662,11 +673,11 @@ export const SecurityDashboardPage: React.FC<SecurityDashboardPageProps> = ({
                 cx="32"
                 cy="32"
                 r="26"
-                stroke={getStrokeColor(posture?.average_health_score ?? 100)}
+                stroke={getStrokeColor(posture?.average_health_score)}
                 strokeWidth="5"
                 strokeDasharray={163.36}
                 strokeDashoffset={
-                  163.36 - (163.36 * (posture?.average_health_score ?? 100)) / 100
+                  163.36 - (163.36 * (posture?.average_health_score ?? 0)) / 100
                 }
                 strokeLinecap="round"
                 fill="transparent"
@@ -675,7 +686,7 @@ export const SecurityDashboardPage: React.FC<SecurityDashboardPageProps> = ({
             </svg>
             <ShieldCheck
               className="w-5 h-5 absolute"
-              style={{ color: getStrokeColor(posture?.average_health_score ?? 100) }}
+              style={{ color: getStrokeColor(posture?.average_health_score) }}
             />
           </div>
         </div>
@@ -993,7 +1004,7 @@ export const SecurityDashboardPage: React.FC<SecurityDashboardPageProps> = ({
                           repo.health_grade
                         )}`}
                       >
-                        Grade {repo.health_grade} ({repo.health_score}%)
+                        Grade {repo.health_grade} ({formatScore(repo.health_score)})
                       </span>
                       {getStatusBadge(repo.status)}
                     </div>
@@ -1150,12 +1161,12 @@ export const SecurityDashboardPage: React.FC<SecurityDashboardPageProps> = ({
                             <div
                               className="h-full rounded-full"
                               style={{
-                                width: `${repo.health_score}%`,
+                                width: `${repo.health_score ?? 0}%`,
                                 backgroundColor: getStrokeColor(repo.health_score),
                               }}
                             />
                           </div>
-                          <span>{repo.health_score}%</span>
+                          <span>{formatScore(repo.health_score)}</span>
                         </div>
                       </td>
 
